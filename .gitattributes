@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+# Shell scripts must always stay LF — they run inside Linux containers
+*.sh text eol=lf
+
+# Windows-only files can keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
