@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             CustomerLifecycleSeeder::class,
             SalesSeeder::class,
+            PizzaSeeder::class,
         ]);
     }
 }

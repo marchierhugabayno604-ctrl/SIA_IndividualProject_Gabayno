@@ -5,6 +5,13 @@ import { RoleRoute } from '@/app/RoleRoute';
 import { AppLayout } from '@/app/layout/AppLayout';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { PizzaDashboardPage } from '@/features/pizza/PizzaDashboardPage';
+import { IngredientsPage } from '@/features/pizza/IngredientsPage';
+import { StockInPage } from '@/features/pizza/StockInPage';
+import { StockOutPage } from '@/features/pizza/StockOutPage';
+import { PurchaseRequestsPage } from '@/features/pizza/PurchaseRequestsPage';
+import { SuppliersPage } from '@/features/pizza/SuppliersPage';
+import { ReportsPage } from '@/features/pizza/ReportsPage';
 import { ProductsPage } from '@/features/products/ProductsPage';
 import { PosPage } from '@/features/sales/PosPage';
 import { SalesPage } from '@/features/sales/SalesPage';
@@ -24,7 +31,17 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
-              <Route index element={<Navigate to="/pos" replace />} />
+              <Route index element={<Navigate to="/pizza" replace />} />
+              {/* Pizza Inventory */}
+              <Route path="/pizza" element={<PizzaDashboardPage />} />
+              <Route path="/pizza/ingredients" element={<IngredientsPage />} />
+              <Route path="/pizza/stock-in" element={<StockInPage />} />
+              <Route path="/pizza/stock-out" element={<StockOutPage />} />
+              <Route path="/pizza/purchase-requests" element={<PurchaseRequestsPage />} />
+              <Route element={<RoleRoute role="admin" />}>
+                <Route path="/pizza/suppliers" element={<SuppliersPage />} />
+                <Route path="/pizza/reports" element={<ReportsPage />} />
+              </Route>
               <Route path="/pos" element={<PosPage />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/sales" element={<SalesPage />} />
