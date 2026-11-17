@@ -11,12 +11,17 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useIngredients, useRecordStockOut, useStockOutRecords } from './api';
 
 const schema = z.object({
-  ingredient_id: z.coerce.number().min(1, 'Select an ingredient'),
-  quantity:      z.coerce.number().min(0.01, 'Quantity must be > 0'),
+  ingredient_id: z.preprocess((v) => Number(v), z.number().min(1, 'Select an ingredient')),
+  quantity:      z.preprocess((v) => Number(v), z.number().min(0.01, 'Quantity must be > 0')),
   reason:        z.enum(['usage', 'waste', 'expired']),
   notes:         z.string().optional(),
 });
-type FormValues = z.infer<typeof schema>;
+type FormValues = {
+  ingredient_id: number;
+  quantity: number;
+  reason: 'usage' | 'waste' | 'expired';
+  notes?: string;
+};
 
 const reasonTone = { usage: 'blue', waste: 'amber', expired: 'red' } as const;
 

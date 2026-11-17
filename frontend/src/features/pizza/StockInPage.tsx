@@ -10,14 +10,21 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useIngredients, useRecordStockIn, useStockInRecords, useSuppliers } from './api';
 
 const schema = z.object({
-  ingredient_id:   z.coerce.number().min(1, 'Select an ingredient'),
-  supplier_id:     z.coerce.number().optional().nullable(),
-  quantity:        z.coerce.number().min(0.01, 'Quantity must be > 0'),
+  ingredient_id:   z.preprocess((v) => Number(v), z.number().min(1, 'Select an ingredient')),
+  supplier_id:     z.preprocess((v) => (v === '' || v == null ? null : Number(v)), z.number().nullable().optional()),
+  quantity:        z.preprocess((v) => Number(v), z.number().min(0.01, 'Quantity must be > 0')),
   expiration_date: z.string().optional(),
   batch_number:    z.string().optional(),
   notes:           z.string().optional(),
 });
-type FormValues = z.infer<typeof schema>;
+type FormValues = {
+  ingredient_id: number;
+  supplier_id?: number | null;
+  quantity: number;
+  expiration_date?: string;
+  batch_number?: string;
+  notes?: string;
+};
 
 export function StockInPage() {
   const [successMsg, setSuccessMsg] = useState('');

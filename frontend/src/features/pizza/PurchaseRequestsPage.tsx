@@ -21,16 +21,20 @@ import {
 import type { PurchaseRequestStatus } from './types';
 
 const itemSchema = z.object({
-  ingredient_id:      z.coerce.number().min(1, 'Select ingredient'),
-  quantity_requested: z.coerce.number().min(0.01, 'Enter quantity'),
+  ingredient_id:      z.preprocess((v) => Number(v), z.number().min(1, 'Select ingredient')),
+  quantity_requested: z.preprocess((v) => Number(v), z.number().min(0.01, 'Enter quantity')),
   notes:              z.string().optional(),
 });
 const schema = z.object({
-  supplier_id: z.coerce.number().optional().nullable(),
+  supplier_id: z.preprocess((v) => (v === '' || v == null ? null : Number(v)), z.number().nullable().optional()),
   notes:       z.string().optional(),
   items:       z.array(itemSchema).min(1, 'Add at least one item'),
 });
-type FormValues = z.infer<typeof schema>;
+type FormValues = {
+  supplier_id?: number | null;
+  notes?: string;
+  items: { ingredient_id: number; quantity_requested: number; notes?: string }[];
+};
 
 const statusTone: Record<PurchaseRequestStatus, 'amber' | 'green' | 'red' | 'blue'> = {
   pending:   'amber',

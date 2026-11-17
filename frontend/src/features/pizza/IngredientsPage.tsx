@@ -23,12 +23,18 @@ const schema = z.object({
   name:          z.string().min(1, 'Name is required'),
   category:      z.string().optional(),
   unit:          z.string().min(1, 'Unit is required'),
-  current_stock: z.coerce.number().min(0),
-  minimum_stock: z.coerce.number().min(0),
-  supplier_id:   z.coerce.number().optional().nullable(),
+  current_stock: z.preprocess((v) => Number(v), z.number().min(0)),
+  minimum_stock: z.preprocess((v) => Number(v), z.number().min(0)),
+  supplier_id:   z.preprocess((v) => (v === '' || v === null || v === undefined ? null : Number(v)), z.number().nullable().optional()),
 });
-type FormValues = z.infer<typeof schema>;
-
+type FormValues = {
+  name: string;
+  category?: string;
+  unit: string;
+  current_stock: number;
+  minimum_stock: number;
+  supplier_id?: number | null;
+};
 function stockTone(status: string) {
   if (status === 'out_of_stock') return 'red' as const;
   if (status === 'low_stock') return 'amber' as const;
