@@ -48,11 +48,11 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-600 text-lg font-bold text-white">
-            S
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg text-xl" style={{ backgroundColor: '#f97316' }}>
+            🍕
           </div>
           <h1 className="text-lg font-semibold text-slate-900">
-            Sales, Inventory &amp; CRM
+            Lot's Pizza — Inventory System
           </h1>
           <p className="text-sm text-slate-500">Sign in to continue</p>
         </div>
