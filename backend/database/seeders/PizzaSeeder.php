@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Domain\Pizza\Enums\PurchaseRequestStatus;
+use App\Domain\Pizza\Models\DailySaleLog;
 use App\Domain\Pizza\Models\Ingredient;
 use App\Domain\Pizza\Models\IngredientBatch;
 use App\Domain\Pizza\Models\PurchaseRequest;
@@ -223,6 +224,30 @@ class PizzaSeeder extends Seeder
                     'purchase_request_id' => $pr->id,
                     'ingredient_id'       => $pepperoni->id,
                     'quantity_requested'  => 5,
+                ]);
+            }
+        }
+
+        // ---- Sample Daily Sales Logs  ----
+        if (DailySaleLog::count() === 0) {
+            $sampleDays = [
+                ['days_ago' => 4, 'cash' => 8450,  'ewallet' => 5200, 'tx' => 46, 'pizzas' => 28, 'notes' => 'Weekday closing tally reconciled with Cashier'],
+                ['days_ago' => 3, 'cash' => 9120,  'ewallet' => 6380, 'tx' => 54, 'pizzas' => 34, 'notes' => 'High pizza dinner rush'],
+                ['days_ago' => 2, 'cash' => 11800, 'ewallet' => 8450, 'tx' => 68, 'pizzas' => 45, 'notes' => 'Weekend shift — high mozzarella & pepperoni usage'],
+                ['days_ago' => 1, 'cash' => 12400, 'ewallet' => 7920, 'tx' => 71, 'pizzas' => 48, 'notes' => 'Sunday family orders'],
+                ['days_ago' => 0, 'cash' => 6850,  'ewallet' => 4650, 'tx' => 39, 'pizzas' => 24, 'notes' => 'Current day shift sales tally'],
+            ];
+
+            foreach ($sampleDays as $row) {
+                DailySaleLog::create([
+                    'sale_date'         => Carbon::today()->subDays($row['days_ago']),
+                    'cash_sales'        => $row['cash'],
+                    'ewallet_sales'     => $row['ewallet'],
+                    'total_sales'       => $row['cash'] + $row['ewallet'],
+                    'transaction_count' => $row['tx'],
+                    'pizzas_sold'       => $row['pizzas'],
+                    'recorded_by'       => $admin->id,
+                    'notes'             => $row['notes'],
                 ]);
             }
         }

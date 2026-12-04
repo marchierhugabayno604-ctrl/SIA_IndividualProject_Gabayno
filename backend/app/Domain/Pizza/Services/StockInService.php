@@ -19,6 +19,8 @@ class StockInService
                 'ingredient_id'   => $ingredient->id,
                 'supplier_id'     => $data['supplier_id'] ?? null,
                 'received_by'     => $data['received_by'],
+                'hr_employee_id'  => $data['hr_employee_id'] ?? null,
+                'staff_on_duty'   => !empty($data['staff_on_duty']) ? trim((string) $data['staff_on_duty']) : null,
                 'quantity'        => $data['quantity'],
                 'expiration_date' => $data['expiration_date'] ?? null,
                 'batch_number'    => $data['batch_number'] ?? null,

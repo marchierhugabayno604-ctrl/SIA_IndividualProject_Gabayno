@@ -39,6 +39,8 @@ class StockInController extends Controller
             'quantity'        => 'required|numeric|min:0.01',
             'expiration_date' => 'nullable|date',
             'batch_number'    => 'nullable|string|max:100',
+            'hr_employee_id'  => 'nullable|integer|min:1',
+            'staff_on_duty'   => 'nullable|string|max:255',
             'notes'           => 'nullable|string',
         ]);
 
@@ -66,6 +68,8 @@ class StockInController extends Controller
             'unit'            => $r->ingredient?->unit,
             'supplier_name'   => $r->supplier?->name,
             'received_by'     => $r->receivedBy?->name,
+            'hr_employee_id'  => $r->hr_employee_id,
+            'staff_on_duty'   => $r->staff_on_duty,
             'quantity'        => (float) $r->quantity,
             'expiration_date' => $r->expiration_date?->format('Y-m-d'),
             'batch_number'    => $r->batch_number,

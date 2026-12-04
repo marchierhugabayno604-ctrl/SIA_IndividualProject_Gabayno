@@ -35,4 +35,27 @@ return [
         ],
     ],
 
+    'hr_api' => [
+        'url' => env('HR_API_URL', 'http://18.219.244.186/api/employees'),
+        'timeout' => (int) env('HR_API_TIMEOUT', 8),
+    ],
+
+    'kasirku' => [
+        'url'           => env('KASIRKU_API_URL', 'https://52.62.97.124/api/v1/ordering/orders/completed'),
+        'token'         => env('KASIRKU_API_TOKEN', ''),
+        'timeout'       => (int) env('KASIRKU_API_TIMEOUT', 10),
+        'verify_ssl'    => filter_var(env('KASIRKU_VERIFY_SSL', false), FILTER_VALIDATE_BOOLEAN),
+        'min_order_id'  => (int) env('KASIRKU_MIN_ORDER_ID', 6),
+        'sync_start_at' => env('KASIRKU_SYNC_START_AT'),
+        'dry_run'       => filter_var(env('KASIRKU_DRY_RUN', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    'laracarte' => [
+        'url'                => env('LARACARTE_API_URL', 'http://18.219.244.186:8080/api/v1/transactions'),
+        'token'              => env('LARACARTE_API_TOKEN', ''),
+        'timeout'            => (int) env('LARACARTE_API_TIMEOUT', 10),
+        'min_transaction_id' => (int) env('LARACARTE_MIN_TRANSACTION_ID', 0),
+        'dry_run'            => filter_var(env('LARACARTE_DRY_RUN', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];

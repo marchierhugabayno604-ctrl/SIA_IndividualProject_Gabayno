@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,12 +14,13 @@ import { useSession } from '@/features/auth/api';
 import {
   useApprovePurchaseRequest,
   useCreatePurchaseRequest,
+  useFulfillPurchaseRequest,
   useIngredients,
   usePurchaseRequests,
   useRejectPurchaseRequest,
   useSuppliers,
 } from './api';
-import type { PurchaseRequestStatus } from './types';
+import type { PurchaseRequest, PurchaseRequestStatus } from './types';
 
 const itemSchema = z.object({
   ingredient_id:      z.preprocess((v) => Number(v), z.number().min(1, 'Select ingredient')),
@@ -36,6 +38,15 @@ type FormValues = {
   items: { ingredient_id: number; quantity_requested: number; notes?: string }[];
 };
 
+interface ReceiveItemRow {
+  ingredient_id: number;
+  ingredient_name: string;
+  unit: string;
+  quantity_received: number;
+  batch_number: string;
+  expiration_date: string;
+}
+
 const statusTone: Record<PurchaseRequestStatus, 'amber' | 'green' | 'red' | 'blue'> = {
   pending:   'amber',
   approved:  'green',
@@ -46,14 +57,21 @@ const statusTone: Record<PurchaseRequestStatus, 'amber' | 'green' | 'red' | 'blu
 export function PurchaseRequestsPage() {
   const { data: user } = useSession();
   const isAdmin = user?.role === 'admin';
-  const [modalOpen, setModalOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data, isLoading } = usePurchaseRequests();
+  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [fulfillingPr, setFulfillingPr] = useState<PurchaseRequest | null>(null);
+  const [receiveItems, setReceiveItems] = useState<ReceiveItemRow[]>([]);
+  const [notice, setNotice] = useState('');
+
+  const { data, isLoading } = usePurchaseRequests(statusFilter ? { status: statusFilter } : undefined);
   const { data: ingredients } = useIngredients();
   const { data: suppliers } = useSuppliers();
   const create = useCreatePurchaseRequest();
   const approve = useApprovePurchaseRequest();
   const reject = useRejectPurchaseRequest();
+  const fulfill = useFulfillPurchaseRequest();
 
   const { register, handleSubmit, control, reset, formState: { errors, isSubmitting } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -61,21 +79,108 @@ export function PurchaseRequestsPage() {
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'items' });
 
+  // Pre-fill modal when navigated from Dashboard "+ Request Restock"
+  useEffect(() => {
+    const ingId = searchParams.get('ingredient_id');
+    const supId = searchParams.get('supplier_id');
+    if (ingId) {
+      reset({
+        supplier_id: supId ? Number(supId) : null,
+        notes: 'Low-stock restock request from Dashboard',
+        items: [{ ingredient_id: Number(ingId), quantity_requested: 10 }],
+      });
+      setModalOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, reset, setSearchParams]);
+
   const onSubmit = handleSubmit(async (values) => {
     await create.mutateAsync(values as any);
     setModalOpen(false);
-    reset();
+    reset({ supplier_id: null, notes: '', items: [{ ingredient_id: 0, quantity_requested: 1 }] });
+    setNotice('✅ Purchase request submitted for manager approval.');
+    setTimeout(() => setNotice(''), 3500);
   });
+
+  function openReceiveModal(pr: PurchaseRequest) {
+    const todayTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    setReceiveItems(
+      pr.items.map((item, idx) => ({
+        ingredient_id: item.ingredient_id,
+        ingredient_name: item.ingredient_name ?? `Ingredient #${item.ingredient_id}`,
+        unit: item.unit ?? '',
+        quantity_received: item.quantity_requested,
+        batch_number: `${pr.request_number}-B${idx + 1}-${todayTag.slice(-4)}`,
+        expiration_date: '',
+      })),
+    );
+    setFulfillingPr(pr);
+  }
+
+  async function handleConfirmReceive() {
+    if (!fulfillingPr) return;
+    await fulfill.mutateAsync({
+      id: fulfillingPr.id,
+      items: receiveItems.map((r) => ({
+        ingredient_id: r.ingredient_id,
+        quantity_received: Number(r.quantity_received),
+        batch_number: r.batch_number || undefined,
+        expiration_date: r.expiration_date || undefined,
+      })),
+    });
+    setNotice(`✅ ${fulfillingPr.request_number} delivery received — inventory stock & batches updated!`);
+    setFulfillingPr(null);
+    setTimeout(() => setNotice(''), 4000);
+  }
 
   const requests = data?.data ?? [];
 
   return (
     <div className="space-y-4 p-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-slate-900">🛒 Purchase Requests</h1>
-        <Button size="sm" onClick={() => { reset(); setModalOpen(true); }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900">🛒 Purchase Requests</h1>
+          <p className="text-sm text-slate-500">
+            Formal restocking workflow: Pending → Manager Approved → Receive Delivery (Auto Stock-In &amp; Batch Creation)
+          </p>
+        </div>
+        <Button
+          size="sm"
+          onClick={() => {
+            reset({ supplier_id: null, notes: '', items: [{ ingredient_id: 0, quantity_requested: 1 }] });
+            setModalOpen(true);
+          }}
+        >
           + New Request
         </Button>
+      </div>
+
+      {notice && (
+        <div className="rounded-md bg-green-50 px-4 py-2.5 text-sm text-green-700">{notice}</div>
+      )}
+
+      {/* Status Filter Pills */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: '', label: 'All' },
+          { key: 'pending', label: 'Pending' },
+          { key: 'approved', label: 'Approved (To Receive)' },
+          { key: 'fulfilled', label: 'Fulfilled' },
+          { key: 'rejected', label: 'Rejected' },
+        ].map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => setStatusFilter(f.key)}
+            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              statusFilter === f.key
+                ? 'bg-orange-500 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       {isLoading ? (
@@ -83,11 +188,11 @@ export function PurchaseRequestsPage() {
       ) : (
         <div className="space-y-3">
           {requests.length === 0 && (
-            <p className="text-center text-sm text-slate-400 py-8">No purchase requests yet.</p>
+            <p className="py-8 text-center text-sm text-slate-400">No purchase requests found.</p>
           )}
           {requests.map((pr) => (
             <Card key={pr.id} className="p-4">
-              <div className="flex items-start justify-between">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-sm font-semibold text-slate-900">{pr.request_number}</span>
@@ -99,17 +204,26 @@ export function PurchaseRequestsPage() {
                   </p>
                   {pr.notes && <p className="mt-1 text-xs text-slate-500">{pr.notes}</p>}
                 </div>
-                {isAdmin && pr.status === 'pending' && (
-                  <div className="flex gap-2">
-                    <Button size="sm" onClick={() => approve.mutate(pr.id)} loading={approve.isPending}>
-                      Approve
+
+                <div className="flex flex-wrap gap-2">
+                  {isAdmin && pr.status === 'pending' && (
+                    <>
+                      <Button size="sm" onClick={() => approve.mutate(pr.id)} loading={approve.isPending}>
+                        Approve
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => reject.mutate(pr.id)} loading={reject.isPending}>
+                        Reject
+                      </Button>
+                    </>
+                  )}
+                  {pr.status === 'approved' && (
+                    <Button size="sm" onClick={() => openReceiveModal(pr)}>
+                      📦 Receive Delivery (Stock-In)
                     </Button>
-                    <Button size="sm" variant="danger" onClick={() => reject.mutate(pr.id)} loading={reject.isPending}>
-                      Reject
-                    </Button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
+
               {/* Items */}
               <div className="mt-3 rounded-md bg-slate-50 p-3">
                 <p className="mb-2 text-xs font-semibold text-slate-500">ITEMS REQUESTED:</p>
@@ -124,7 +238,8 @@ export function PurchaseRequestsPage() {
               </div>
               {pr.approved_by && (
                 <p className="mt-2 text-xs text-slate-400">
-                  {pr.status === 'approved' ? '✅' : '❌'} {pr.status} by {pr.approved_by}
+                  {pr.status === 'rejected' ? '❌' : '✅'}{' '}
+                  {pr.status === 'fulfilled' ? 'approved & fulfilled' : pr.status} (reviewed by {pr.approved_by})
                 </p>
               )}
             </Card>
@@ -158,7 +273,7 @@ export function PurchaseRequestsPage() {
             )}
             <div className="space-y-2">
               {fields.map((field, idx) => (
-                <div key={field.id} className="flex gap-2 items-end">
+                <div key={field.id} className="flex items-end gap-2">
                   <div className="flex-1">
                     <select {...register(`items.${idx}.ingredient_id`)}
                       className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
@@ -181,6 +296,69 @@ export function PurchaseRequestsPage() {
             <Button type="submit" loading={isSubmitting}>Submit Request</Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Receive Delivery (Fulfill -> Auto Stock-In) Modal */}
+      <Modal
+        open={!!fulfillingPr}
+        onClose={() => setFulfillingPr(null)}
+        title={`Receive Delivery — ${fulfillingPr?.request_number ?? ''}`}
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-500">
+            Confirm quantities delivered by <strong>{fulfillingPr?.supplier_name ?? 'Supplier'}</strong> and log each batch&apos;s number and expiration date. Saving automatically records Stock-In and updates current stock.
+          </p>
+          <div className="space-y-3">
+            {receiveItems.map((row, idx) => (
+              <div key={row.ingredient_id} className="rounded-md border border-slate-200 p-3 space-y-2">
+                <p className="text-sm font-semibold text-slate-800">
+                  {row.ingredient_name} <span className="text-xs font-normal text-slate-400">({row.unit})</span>
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-slate-500">Qty Received</label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={row.quantity_received}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setReceiveItems((prev) => prev.map((it, i) => (i === idx ? { ...it, quantity_received: val } : it)));
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-500">Batch #</label>
+                    <Input
+                      value={row.batch_number}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setReceiveItems((prev) => prev.map((it, i) => (i === idx ? { ...it, batch_number: val } : it)));
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-500">Expiration Date</label>
+                    <Input
+                      type="date"
+                      value={row.expiration_date}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setReceiveItems((prev) => prev.map((it, i) => (i === idx ? { ...it, expiration_date: val } : it)));
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setFulfillingPr(null)}>Cancel</Button>
+            <Button type="button" loading={fulfill.isPending} onClick={handleConfirmReceive}>
+              Confirm Stock-In &amp; Mark Fulfilled
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

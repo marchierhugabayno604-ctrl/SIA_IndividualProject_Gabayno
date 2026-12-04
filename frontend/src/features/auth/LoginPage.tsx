@@ -52,7 +52,7 @@ export function LoginPage() {
             🍕
           </div>
           <h1 className="text-lg font-semibold text-slate-900">
-            Lot's Pizza — Inventory System
+            Lot&apos;s Pizza — Inventory System
           </h1>
           <p className="text-sm text-slate-500">Sign in to continue</p>
         </div>

@@ -28,9 +28,9 @@ class PurchaseRequestController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'supplier_id'            => 'nullable|exists:suppliers,id',
-            'notes'                  => 'nullable|string',
-            'items'                  => 'required|array|min:1',
+            'supplier_id'                 => 'nullable|exists:suppliers,id',
+            'notes'                       => 'nullable|string',
+            'items'                       => 'required|array|min:1',
             'items.*.ingredient_id'       => 'required|exists:ingredients,id',
             'items.*.quantity_requested'  => 'required|numeric|min:0.01',
             'items.*.notes'               => 'nullable|string',
@@ -54,6 +54,25 @@ class PurchaseRequestController extends Controller
         return response()->json(['data' => $this->format($pr)]);
     }
 
+    public function fulfill(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'items'                     => 'nullable|array',
+            'items.*.ingredient_id'     => 'required|exists:ingredients,id',
+            'items.*.quantity_received' => 'required|numeric|min:0',
+            'items.*.batch_number'      => 'nullable|string|max:100',
+            'items.*.expiration_date'   => 'nullable|date',
+            'items.*.notes'             => 'nullable|string|max:500',
+        ]);
+
+        $pr = $this->service->fulfillRequest($id, $request->user()->id, $data['items'] ?? []);
+
+        return response()->json([
+            'message' => 'Delivery received, stock updated, and purchase request marked as fulfilled.',
+            'data'    => $this->format($pr),
+        ]);
+    }
+
     private function format(PurchaseRequest $pr): array
     {
         return [
@@ -63,6 +82,7 @@ class PurchaseRequestController extends Controller
             'notes'          => $pr->notes,
             'requested_by'   => $pr->requestedBy?->name,
             'approved_by'    => $pr->approvedBy?->name,
+            'supplier_id'    => $pr->supplier_id,
             'supplier_name'  => $pr->supplier?->name,
             'approved_at'    => $pr->approved_at?->toISOString(),
             'created_at'     => $pr->created_at?->toISOString(),

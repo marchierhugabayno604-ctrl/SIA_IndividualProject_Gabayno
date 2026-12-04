@@ -9,14 +9,16 @@ interface NavItem {
   adminOnly?: boolean;
 }
 
-const PIZZA_ITEMS: NavItem[] = [
+const NAV_ITEMS: NavItem[] = [
   { to: '/pizza',                   label: 'Dashboard',         emoji: '📊' },
+  { to: '/pizza/daily-sales',       label: 'Daily Sales',       emoji: '💵' },
   { to: '/pizza/ingredients',       label: 'Ingredients',       emoji: '📦' },
   { to: '/pizza/stock-in',          label: 'Stock In',          emoji: '📥' },
   { to: '/pizza/stock-out',         label: 'Stock Out',         emoji: '📤' },
   { to: '/pizza/purchase-requests', label: 'Purchase Requests', emoji: '🛒' },
   { to: '/pizza/suppliers',         label: 'Suppliers',         emoji: '🏪', adminOnly: true },
   { to: '/pizza/reports',           label: 'Reports',           emoji: '📋', adminOnly: true },
+  { to: '/admin/users',             label: 'Users',             emoji: '👥', adminOnly: true },
 ];
 
 export function Sidebar() {
@@ -24,21 +26,21 @@ export function Sidebar() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white print:hidden">
       {/* Logo */}
       <div className="flex h-14 items-center gap-2 border-b border-slate-200 px-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500 text-lg">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-lg">
           🍕
         </div>
-        <div>
-          <p className="text-sm font-bold text-slate-900">Lot's Pizza</p>
-          <p className="text-xs text-slate-400">Inventory System</p>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-slate-900">Lot&apos;s Pizza</p>
+          <p className="truncate text-xs text-slate-400">Inventory System</p>
         </div>
       </div>
 
       {/* Nav */}
       <nav className="flex-1 space-y-0.5 p-3">
-        {PIZZA_ITEMS.filter((i) => !i.adminOnly || isAdmin).map((item) => (
+        {NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin).map((item) => (
           <NavLink
             key={item.to}
             to={item.to}

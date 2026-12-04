@@ -20,6 +20,9 @@ class StockOutController extends Controller
         if ($ingredientId = $request->get('ingredient_id')) {
             $query->where('ingredient_id', $ingredientId);
         }
+        if ($reason = $request->get('reason')) {
+            $query->where('reason', $reason);
+        }
         if ($from = $request->get('date_from')) {
             $query->whereDate('created_at', '>=', $from);
         }
@@ -34,10 +37,13 @@ class StockOutController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'ingredient_id' => 'required|exists:ingredients,id',
-            'quantity'      => 'required|numeric|min:0.01',
-            'reason'        => 'required|in:usage,waste,expired',
-            'notes'         => 'nullable|string',
+            'ingredient_id'  => 'required|exists:ingredients,id',
+            'batch_id'       => 'nullable|exists:ingredient_batches,id',
+            'quantity'       => 'required|numeric|min:0.01',
+            'reason'         => 'required|in:usage,waste,expired',
+            'hr_employee_id' => 'nullable|integer|min:1',
+            'staff_on_duty'  => 'nullable|string|max:255',
+            'notes'          => 'nullable|string',
         ]);
 
         $data['logged_by'] = $request->user()->id;
@@ -63,6 +69,8 @@ class StockOutController extends Controller
             'ingredient_name' => $r->ingredient?->name,
             'unit'            => $r->ingredient?->unit,
             'logged_by'       => $r->loggedBy?->name,
+            'hr_employee_id'  => $r->hr_employee_id,
+            'staff_on_duty'   => $r->staff_on_duty,
             'quantity'        => (float) $r->quantity,
             'reason'          => $r->reason,
             'notes'           => $r->notes,

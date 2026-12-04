@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\BranchController;
 use App\Http\Controllers\Api\V1\Crm\AssignmentController;
@@ -7,7 +8,12 @@ use App\Http\Controllers\Api\V1\Crm\CampaignController;
 use App\Http\Controllers\Api\V1\Crm\LostCustomerController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\KpiDashboardController;
+use App\Http\Controllers\Api\V1\Pizza\DailySaleController;
+use App\Http\Controllers\Api\V1\Pizza\HrEmployeeController;
+use App\Http\Controllers\Api\V1\Pizza\HrIntegrationFeedController;
 use App\Http\Controllers\Api\V1\Pizza\IngredientController;
+use App\Http\Controllers\Api\V1\Pizza\KasirkuSyncController;
+use App\Http\Controllers\Api\V1\Pizza\LaracarteSyncController;
 use App\Http\Controllers\Api\V1\Pizza\PurchaseRequestController;
 use App\Http\Controllers\Api\V1\Pizza\ReportController;
 use App\Http\Controllers\Api\V1\Pizza\StockInController;
@@ -30,6 +36,15 @@ Route::prefix('v1')->group(function () {
 
         // Reference data
         Route::get('branches', [BranchController::class, 'index']);
+
+        // Admin: User Management
+        Route::middleware('role:admin')->prefix('users')->group(function () {
+            Route::get('/', [UserController::class, 'index']);
+            Route::post('/', [UserController::class, 'store']);
+            Route::put('/{user}', [UserController::class, 'update']);
+            Route::patch('/{user}/toggle-active', [UserController::class, 'toggleActive']);
+            Route::delete('/{user}', [UserController::class, 'destroy']);
+        });
 
         // Catalog
         Route::get('products', [ProductController::class, 'index']);
@@ -61,6 +76,8 @@ Route::prefix('v1')->group(function () {
 
         // ---- Pizza Inventory (all authenticated roles) ----
         Route::prefix('pizza')->group(function () {
+            Route::get('dashboard',                 [ReportController::class, 'dashboard']);
+            Route::get('hr-employees',              [HrEmployeeController::class, 'index']);
             Route::get('ingredients',               [IngredientController::class, 'index']);
             Route::get('ingredients/low-stock',     [IngredientController::class, 'lowStock']);
             Route::get('ingredients/expiration',    [IngredientController::class, 'expirationStatus']);
@@ -71,6 +88,9 @@ Route::prefix('v1')->group(function () {
             Route::get('stock-out',                 [StockOutController::class, 'index']);
             Route::post('purchase-requests',        [PurchaseRequestController::class, 'store']);
             Route::get('purchase-requests',         [PurchaseRequestController::class, 'index']);
+            Route::post('purchase-requests/{id}/fulfill', [PurchaseRequestController::class, 'fulfill']);
+            Route::get('daily-sales',               [DailySaleController::class, 'index']);
+            Route::post('daily-sales',              [DailySaleController::class, 'store']);
 
             // Admin only
             Route::middleware('role:admin')->group(function () {
@@ -82,11 +102,19 @@ Route::prefix('v1')->group(function () {
                 Route::delete('suppliers/{supplier}',            [SupplierController::class, 'destroy']);
                 Route::post('purchase-requests/{id}/approve',   [PurchaseRequestController::class, 'approve']);
                 Route::post('purchase-requests/{id}/reject',    [PurchaseRequestController::class, 'reject']);
+                Route::delete('daily-sales/{id}',               [DailySaleController::class, 'destroy']);
                 Route::get('reports/inventory',                  [ReportController::class, 'inventory']);
                 Route::get('reports/stock-in',                   [ReportController::class, 'stockIn']);
                 Route::get('reports/stock-out',                  [ReportController::class, 'stockOut']);
                 Route::get('reports/low-stock',                  [ReportController::class, 'lowStock']);
                 Route::get('reports/expiration',                 [ReportController::class, 'expiration']);
+                Route::get('reports/daily-sales',                [ReportController::class, 'dailySales']);
+                Route::get('kasirku/status',                     [KasirkuSyncController::class, 'status']);
+                Route::post('kasirku/sync',                      [KasirkuSyncController::class, 'sync']);
+                Route::post('kasirku/recipes',                   [KasirkuSyncController::class, 'storeRecipe']);
+                Route::delete('kasirku/recipes/{id}',            [KasirkuSyncController::class, 'destroyRecipe']);
+                Route::get('laracarte/status',                   [LaracarteSyncController::class, 'status']);
+                Route::post('laracarte/sync',                    [LaracarteSyncController::class, 'sync']);
             });
         });
     });
@@ -98,4 +126,12 @@ Route::prefix('v1')->group(function () {
             Route::get('products', [ProductFeedController::class, 'index']);
             Route::get('products/{sku}', [ProductFeedController::class, 'show']);
         });
+});
+
+// ---- External HR System Integration Feed (read-only JSON for HR Dashboard) ----
+Route::middleware('throttle:api')->prefix('integration')->group(function () {
+    Route::get('sales-inventory', [HrIntegrationFeedController::class, 'summary']);
+    Route::get('daily-sales',     [HrIntegrationFeedController::class, 'dailySales']);
+    Route::get('staff-activity',  [HrIntegrationFeedController::class, 'staffActivity']);
+    Route::get('inventory',       [HrIntegrationFeedController::class, 'inventory']);
 });

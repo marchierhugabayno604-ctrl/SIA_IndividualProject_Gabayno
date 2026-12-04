@@ -24,6 +24,18 @@ class AuthController extends Controller
             ]);
         }
 
+        if (! ($request->user()->is_active ?? true)) {
+            Auth::guard('web')->logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            throw ValidationException::withMessages([
+                'email' => ['This account has been deactivated. Please contact an administrator.'],
+            ]);
+        }
+
         $request->session()->regenerate();
 
         return response()->json(['data' => $this->payload($request->user())]);
@@ -58,7 +70,19 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->payload($request->user())]);
+        $user = $request->user();
+
+        if (! ($user->is_active ?? true)) {
+            Auth::guard('web')->logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            return response()->json(['message' => 'Account deactivated.'], 401);
+        }
+
+        return response()->json(['data' => $this->payload($user)]);
     }
 
     /**

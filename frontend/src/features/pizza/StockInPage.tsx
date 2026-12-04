@@ -8,6 +8,8 @@ import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { useIngredients, useRecordStockIn, useStockInRecords, useSuppliers } from './api';
+import { StaffOnDutySelect } from './StaffOnDutySelect';
+import type { HrEmployee } from './types';
 
 const schema = z.object({
   ingredient_id:   z.preprocess((v) => Number(v), z.number().min(1, 'Select an ingredient')),
@@ -28,6 +30,7 @@ type FormValues = {
 
 export function StockInPage() {
   const [successMsg, setSuccessMsg] = useState('');
+  const [selectedStaff, setSelectedStaff] = useState<HrEmployee | null>(null);
   const { data: ingredients } = useIngredients();
   const { data: suppliers } = useSuppliers();
   const { data: records, isLoading } = useStockInRecords();
@@ -42,8 +45,13 @@ export function StockInPage() {
   const selectedIng = ingredients?.find((i) => i.id === Number(selectedId));
 
   const onSubmit = handleSubmit(async (values) => {
-    await record.mutateAsync(values as any);
+    await record.mutateAsync({
+      ...(values as any),
+      hr_employee_id: selectedStaff?.id ?? null,
+      staff_on_duty: selectedStaff?.full_name ?? null,
+    });
     setSuccessMsg(`✅ Stock-in recorded for ${selectedIng?.name}!`);
+    setSelectedStaff(null);
     reset({ ingredient_id: 0, quantity: 1, supplier_id: null });
     setTimeout(() => setSuccessMsg(''), 3000);
   });
@@ -102,6 +110,12 @@ export function StockInPage() {
               </FormField>
             </div>
 
+            <StaffOnDutySelect
+              label="Staff on Duty (Received By)"
+              value={selectedStaff?.id ?? null}
+              onChange={setSelectedStaff}
+            />
+
             <FormField label="Notes">
               <Input {...register('notes')} placeholder="Optional notes" />
             </FormField>
@@ -125,10 +139,10 @@ export function StockInPage() {
                     <span className="font-medium text-slate-900">{r.ingredient_name}</span>
                     <span className="font-mono text-sm text-green-700">+{r.quantity} {r.unit}</span>
                   </div>
-                  <div className="mt-1 flex gap-3 text-xs text-slate-400">
+                  <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs text-slate-400">
                     <span>{r.supplier_name ?? 'No supplier'}</span>
                     <span>·</span>
-                    <span>by {r.received_by}</span>
+                    <span>by {r.staff_on_duty ?? r.received_by}</span>
                     {r.expiration_date && <><span>·</span><span>Exp: {r.expiration_date}</span></>}
                     <span>·</span>
                     <span>{r.created_at ? new Date(r.created_at).toLocaleDateString() : ''}</span>
